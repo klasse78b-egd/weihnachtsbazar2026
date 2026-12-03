@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bowling – Übersicht</title>
+<style>
+:root{--lane:#d9a45b;--lane2:#c48a3f;--dark:#14161f;--panel:#1f2330;--red:#e23b3b;--white:#f7f4ee;--muted:#9aa0b4;--green:#3ccf7a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--dark);color:var(--white);min-height:100vh}
+header{background:repeating-linear-gradient(90deg,var(--lane) 0 38px,var(--lane2) 38px 40px);padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:6px solid var(--red)}
+header h1{font-size:1.6rem;color:var(--dark);font-weight:900;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+#status{font-size:.85rem;font-weight:700;background:var(--dark);padding:5px 10px;border-radius:20px}
+#status.on{color:var(--green)}#status.off{color:var(--red)}
+.pin{width:22px;height:56px}
+button{font:inherit;cursor:pointer;border:none;border-radius:14px;font-weight:800}
+.card{background:var(--panel);border-radius:18px;padding:20px}
+.lbl{color:var(--muted);text-transform:uppercase;font-size:.8rem;letter-spacing:.1em;font-weight:700}
+input,textarea{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid #39405a;background:#11131b;color:var(--white)}
+textarea{min-height:150px;font-family:ui-monospace,monospace;font-size:.8rem}
+.hidden{display:none!important}
+</style>
+<style>
+main{max-width:820px;margin:0 auto;padding:40px 20px;display:grid;gap:20px}
+.hero{text-align:center;padding:10px 0 10px}.hero h2{font-size:2.2rem;font-weight:900}.hero p{color:var(--muted);margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}
+a.card{display:flex;flex-direction:column;gap:10px;text-decoration:none;color:inherit;border:2px solid transparent;transition:transform .15s,border-color .15s}
+a.card:hover{transform:translateY(-4px);border-color:var(--red)}
+.ic{font-size:2.4rem}.card h3{font-size:1.4rem;font-weight:900}.card p{color:var(--muted);line-height:1.5}
+.go{margin-top:auto;color:var(--lane);font-weight:800}
+footer{text-align:center;color:var(--muted);font-size:.85rem}
+</style></head><body>
+<header><h1><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg> Bowling</h1></header>
+<main>
+ <div class="hero"><h2>Bowlingbahn</h2><p>Wartezeit &amp; Strike-Chance live</p></div>
+ <div class="grid">
+  <a class="card" href="bowling-eingabe.html"><div class="ic">🎳</div><h3>Eingabe</h3><p>Spieler auf der Bahn zählen, „fertig“ melden und jeden Wurf als Strike oder kein Strike eintragen.</p><span class="go">Öffnen →</span></a>
+  <a class="card" href="bowling-anzeige.html"><div class="ic">📺</div><h3>Anzeige</h3><p>Großer Bildschirm für die Wartenden: Ø Wartezeit, Strike-Chance, Spieler auf der Bahn und Fertige.</p><span class="go">Öffnen →</span></a>
+ </div>
+ <footer>Alle Seiten im selben Ordner ablegen · Synchronisation über Ably</footer>
+</main></body></html>
