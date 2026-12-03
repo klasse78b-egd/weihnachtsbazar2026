@@ -75,6 +75,18 @@ function strikeChance(d){
 
  <section id="app" class="hidden" style="display:grid;gap:16px">
   <div class="card">
+   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+    <div class="lbl">Freie Bahnen</div>
+    <label class="sub" style="margin:0">Bahnen gesamt:
+     <button class="mini" data-act="lanesMinus">–</button> <b id="lanes">1</b> <button class="mini" data-act="lanesPlus">+</button></label>
+   </div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px">
+    <button class="big minus" data-act="freeMinus">–</button>
+    <div class="num"><span id="free">0</span><span style="font-size:2rem;color:var(--muted)"> / <span id="lanes2">1</span></span></div>
+    <button class="big plus" data-act="freePlus" style="background:var(--green);color:var(--dark)">+</button>
+   </div>
+  </div>
+  <div class="card">
    <div class="lbl">Spieler auf der Bahn</div>
    <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px">
     <button class="big minus" data-act="inMinus">–</button>
@@ -82,7 +94,7 @@ function strikeChance(d){
     <button class="big plus" data-act="inPlus">+</button>
    </div>
    <button class="wide" data-act="finish" style="background:var(--green);color:var(--dark)">✔ Spieler fertig (verlässt Bahn)</button>
-   <p class="sub">Fertig heute: <b id="done">0</b> · Ø Wartezeit: <b id="wait">–</b></p>
+   <p class="sub">Ø Wartezeit: <b id="wait">–</b></p>
   </div>
 
   <div class="card">
@@ -106,7 +118,8 @@ function strikeChance(d){
 <style>
 .num{font-size:5rem;font-weight:900;min-width:2ch;text-align:center}
 .big{width:90px;height:90px;font-size:3rem;color:#fff}
-.minus{background:#39405a}.plus{background:var(--red)}
+.minus{background:#39405a}
+.mini{width:38px;height:38px;font-size:1.3rem;background:#39405a;color:#fff;border-radius:10px}.plus{background:var(--red)}
 .wide{width:100%;padding:22px;font-size:1.3rem;margin-top:14px}
 .sub{margin-top:12px;color:var(--muted)}.sub b{color:var(--white)}
 button:active{transform:scale(.97)}
@@ -117,7 +130,7 @@ let data={};
 function showSetup(){ $('setup').classList.remove('hidden'); $('app').classList.add('hidden');
   $('cfg').value=localStorage.getItem(LS_KEY)||''; $('room').value=localStorage.getItem(LS_ROOM)||'bahn1'; }
 function render(d){ data=d;
-  $('inside').textContent=d.inside||0; $('done').textContent=d.done||0;
+  $('inside').textContent=d.inside||0; const L=d.lanes||1; $('lanes').textContent=L; $('lanes2').textContent=L; $('free').textContent=Math.min(d.free||0,L);
   $('wait').textContent=fmt(avgIntervalMs(d.finishes));
   $('strikes').textContent=d.strikes||0; $('throws').textContent=d.throws||0;
   const c=strikeChance(d); $('chance').textContent=c==null?'–':c+' %'; }
@@ -130,13 +143,17 @@ $('save').onclick=()=>{ const k=$('cfg').value.trim();
   k?localStorage.setItem(LS_KEY,k):localStorage.removeItem(LS_KEY); localStorage.setItem(LS_ROOM,$('room').value.trim()||'bahn1'); location.reload(); };
 $('cfgBtn').onclick=showSetup;
 $('setup').insertAdjacentHTML('beforeend','<button onclick="start()" style="background:transparent;color:var(--muted);border:1px solid #39405a;padding:10px">Abbrechen</button>');
-$('reset').onclick=()=>{ if(confirm('Wirklich alle Zahlen dieser Bahn auf 0 setzen?')) publish({}); };
+$('reset').onclick=()=>{ if(confirm('Wirklich alle Zahlen dieser Bahn auf 0 setzen?')) publish({lanes:state.lanes||1, free:state.lanes||1}); render(state); };
 const upd=fn=>{ const n=JSON.parse(JSON.stringify(state||{})); fn(n); publish(n); render(n); };
 const pos=v=>Math.max(0,v||0);
 const acts={
+  lanesPlus:()=>upd(d=>d.lanes=(d.lanes||1)+1),
+  lanesMinus:()=>upd(d=>{ d.lanes=Math.max(1,(d.lanes||1)-1); d.free=Math.min(pos(d.free),d.lanes); }),
+  freePlus:()=>upd(d=>d.free=Math.min(pos(d.free)+1,d.lanes||1)),
+  freeMinus:()=>upd(d=>d.free=pos(pos(d.free)-1)),
   inPlus:()=>upd(d=>d.inside=pos(d.inside)+1),
   inMinus:()=>upd(d=>d.inside=pos(pos(d.inside)-1)),
-  finish:()=>upd(d=>{ d.inside=pos(pos(d.inside)-1); d.done=pos(d.done)+1; d.finishes=(d.finishes||[]).concat(Date.now()).slice(-10); }),
+  finish:()=>upd(d=>{ d.inside=pos(pos(d.inside)-1); d.finishes=(d.finishes||[]).concat(Date.now()).slice(-10); }),
   strike:()=>upd(d=>{ d.throws=pos(d.throws)+1; d.strikes=pos(d.strikes)+1; d.last='strike'; }),
   noStrike:()=>upd(d=>{ d.throws=pos(d.throws)+1; d.last='miss'; }),
   undo:()=>upd(d=>{ if(!d.last) return; d.throws=pos(pos(d.throws)-1); if(d.last==='strike') d.strikes=pos(pos(d.strikes)-1); delete d.last; })

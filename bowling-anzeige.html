@@ -69,7 +69,7 @@ function strikeChance(d){
   <div class="card tile strike"><div class="lbl">Strike-Chance</div><div class="val" id="chance">–</div>
     <div class="bar"><div id="bar"></div></div><div class="hint" id="chanceHint">noch keine Würfe</div></div>
   <div class="card tile"><div class="lbl">Auf der Bahn</div><div class="val" id="inside">0</div></div>
-  <div class="card tile"><div class="lbl">Fertig</div><div class="val" id="done">0</div></div>
+  <div class="card tile free"><div class="lbl">Freie Bahnen</div><div class="val"><span id="free">0</span><span class="of"> / <span id="lanes">1</span></span></div></div>
  </div>
  <div class="lane"><div id="ball"></div><div class="pins"><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg></div></div>
 </main>
@@ -78,7 +78,7 @@ function strikeChance(d){
 .tile{text-align:center;padding:3vh 2vw}
 .tile .lbl{font-size:clamp(.9rem,2vw,1.4rem)}
 .val{font-size:clamp(2.5rem,8vw,7rem);font-weight:900;line-height:1.1;margin:1vh 0}
-.wait .val{color:var(--lane)} .strike .val{color:var(--red)}
+.wait .val{color:var(--lane)} .of{font-size:.45em;color:var(--muted)} .strike .val{color:var(--red)}
 .hint{color:var(--muted);font-size:clamp(.8rem,1.6vw,1.1rem)}
 .bar{height:14px;background:#11131b;border-radius:7px;overflow:hidden;margin:1vh 0}
 #bar{height:100%;width:0;background:var(--red);transition:width .6s}
@@ -94,7 +94,7 @@ function strikeChance(d){
 const $=id=>document.getElementById(id);
 let lastStrikes=null;
 function render(d){
-  $('inside').textContent=d.inside||0; $('done').textContent=d.done||0;
+  $('inside').textContent=d.inside||0; const L=d.lanes||1, F=Math.min(d.free||0,L); $('free').textContent=F; $('lanes').textContent=L; document.querySelector('.free .val').style.color=F>0?'var(--green)':'var(--red)';
   $('wait').textContent=fmt(avgIntervalMs(d.finishes));
   const c=strikeChance(d);
   $('chance').textContent=c==null?'–':c+' %'; $('bar').style.width=(c||0)+'%';
