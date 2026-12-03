@@ -1,0 +1,147 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bowling – Eingabe</title>
+<style>
+:root{--lane:#d9a45b;--lane2:#c48a3f;--dark:#14161f;--panel:#1f2330;--red:#e23b3b;--white:#f7f4ee;--muted:#9aa0b4;--green:#3ccf7a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--dark);color:var(--white);min-height:100vh}
+header{background:repeating-linear-gradient(90deg,var(--lane) 0 38px,var(--lane2) 38px 40px);padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:6px solid var(--red)}
+header h1{font-size:1.6rem;color:var(--dark);font-weight:900;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+#status{font-size:.85rem;font-weight:700;background:var(--dark);padding:5px 10px;border-radius:20px}
+#status.on{color:var(--green)}#status.off{color:var(--red)}
+.pin{width:22px;height:56px}
+button{font:inherit;cursor:pointer;border:none;border-radius:14px;font-weight:800}
+.card{background:var(--panel);border-radius:18px;padding:20px}
+.lbl{color:var(--muted);text-transform:uppercase;font-size:.8rem;letter-spacing:.1em;font-weight:700}
+input,textarea{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid #39405a;background:#11131b;color:var(--white)}
+textarea{min-height:150px;font-family:ui-monospace,monospace;font-size:.8rem}
+.hidden{display:none!important}
+</style>
+<script src="https://cdn.ably.com/lib/ably.min-2.js"></script>
+<script>
+// ---------- Gemeinsame Ably-Logik ----------
+const LS_KEY = 'bowling_ably_key', LS_ROOM = 'bowling_room';
+const DEFAULT_KEY = 'lSXK7A.BZV8Lg:cW3jQrkdS8Ewoc62kcxEQzkYfbgd4Imiw_PZ6l71GfY';
+const getKey = () => localStorage.getItem(LS_KEY) || DEFAULT_KEY;
+const getRoom = () => (localStorage.getItem(LS_ROOM) || 'bahn1').replace(/[^A-Za-z0-9_-]/g, '_');
+let channel = null, state = {};
+// Der komplette Stand wird als eine Nachricht "state" gesendet.
+// rewind=1 + Channel-Rule "Persist last message" liefert beim Öffnen den letzten Stand.
+function connect(onData){
+  const rt = new Ably.Realtime({ key: getKey(), clientId: 'bowling-' + Math.random().toString(36).slice(2,8) });
+  rt.connection.on(ch => setOnline(ch.current === 'connected', ch.current));
+  channel = rt.channels.get('bowling:' + getRoom(), { params: { rewind: '1' } });
+  channel.subscribe('state', m => { state = m.data || {}; onData(state); });
+  onData(state);
+  return getRoom();
+}
+function publish(newState){ state = newState; return channel.publish('state', newState); }
+function setOnline(on, txt){
+  const el = document.getElementById('status');
+  if (el){ el.textContent = on ? '● verbunden' : '● ' + (txt || 'offline'); el.className = on ? 'on' : 'off'; }
+}
+// Ø Wartezeit wie im Sommerfest-Projekt: Ø Abstand zwischen den letzten
+// "fertig"-Meldungen = geschätzte Zeit bis zum nächsten freien Platz.
+// Ausreißer (> 3× Median oder > 20 Min.) werden ignoriert.
+function avgIntervalMs(stamps){
+  const t = (stamps || []).slice().sort((a,b)=>a-b).slice(-10);
+  if (t.length < 2) return null;
+  const d = []; for (let i=1;i<t.length;i++) d.push(t[i]-t[i-1]);
+  const s = [...d].sort((a,b)=>a-b), m = s.length%2 ? s[(s.length-1)/2] : (s[s.length/2-1]+s[s.length/2])/2;
+  const f = d.filter(x => x <= 20*60000 && (m===0 || x <= m*3));
+  const u = f.length ? f : d;
+  return u.reduce((a,b)=>a+b,0)/u.length;
+}
+function fmt(ms){
+  if (ms == null) return '–';
+  const s = Math.round(ms/1000), m = Math.floor(s/60), r = s%60;
+  return m<=0 ? r+' Sek.' : m+' Min.'+(r? ' '+r+' Sek.':'');
+}
+function strikeChance(d){
+  const w = d.throws||0, s = d.strikes||0;
+  return w ? Math.round(s/w*100) : null;
+}
+</script>
+</head><body>
+<header><h1><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg> Bowling – Eingabe</h1><span id="status" class="off">● offline</span></header>
+<main style="max-width:760px;margin:0 auto;padding:20px;display:grid;gap:16px">
+ <section id="setup" class="card hidden" style="display:grid;gap:10px">
+  <div class="lbl">Ably einrichten</div>
+  <p style="color:var(--muted);font-size:.9rem">Ably API-Key (Publish, Subscribe, History). Leer lassen = eingebauter Standard-Key.</p>
+  <input id="cfg" placeholder="xxxx.yyyy:zzzz">
+  <div class="lbl">Bahn / Raumname</div>
+  <input id="room" value="bahn1">
+  <button id="save" style="background:var(--red);color:#fff;padding:14px">Speichern & verbinden</button>
+  <p id="err" style="color:var(--red)"></p>
+ </section>
+
+ <section id="app" class="hidden" style="display:grid;gap:16px">
+  <div class="card">
+   <div class="lbl">Spieler auf der Bahn</div>
+   <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px">
+    <button class="big minus" data-act="inMinus">–</button>
+    <div class="num" id="inside">0</div>
+    <button class="big plus" data-act="inPlus">+</button>
+   </div>
+   <button class="wide" data-act="finish" style="background:var(--green);color:var(--dark)">✔ Spieler fertig (verlässt Bahn)</button>
+   <p class="sub">Fertig heute: <b id="done">0</b> · Ø Wartezeit: <b id="wait">–</b></p>
+  </div>
+
+  <div class="card">
+   <div class="lbl">Wurf eintragen</div>
+   <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:10px">
+    <button class="wide" data-act="strike" style="background:var(--red);color:#fff;margin:0">💥 STRIKE</button>
+    <button class="wide" data-act="noStrike" style="background:#39405a;color:#fff;margin:0">kein Strike</button>
+   </div>
+   <p class="sub">Strikes: <b id="strikes">0</b> von <b id="throws">0</b> Würfen · Strike-Chance: <b id="chance">–</b></p>
+   <button data-act="undo" style="background:transparent;color:var(--muted);border:1px solid #39405a;padding:8px 14px;margin-top:10px">↶ letzten Wurf rückgängig</button>
+  </div>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap">
+   <a href="bowling-anzeige.html" target="_blank" style="color:var(--lane)">Anzeige öffnen ↗</a>
+   <span style="flex:1"></span>
+   <button id="reset" style="background:transparent;color:var(--red);border:1px solid var(--red);padding:8px 14px">Alles zurücksetzen</button>
+   <button id="cfgBtn" style="background:transparent;color:var(--muted);border:1px solid #39405a;padding:8px 14px">Einstellungen</button>
+  </div>
+ </section>
+</main>
+<style>
+.num{font-size:5rem;font-weight:900;min-width:2ch;text-align:center}
+.big{width:90px;height:90px;font-size:3rem;color:#fff}
+.minus{background:#39405a}.plus{background:var(--red)}
+.wide{width:100%;padding:22px;font-size:1.3rem;margin-top:14px}
+.sub{margin-top:12px;color:var(--muted)}.sub b{color:var(--white)}
+button:active{transform:scale(.97)}
+</style>
+<script>
+const $=id=>document.getElementById(id);
+let data={};
+function showSetup(){ $('setup').classList.remove('hidden'); $('app').classList.add('hidden');
+  $('cfg').value=localStorage.getItem(LS_KEY)||''; $('room').value=localStorage.getItem(LS_ROOM)||'bahn1'; }
+function render(d){ data=d;
+  $('inside').textContent=d.inside||0; $('done').textContent=d.done||0;
+  $('wait').textContent=fmt(avgIntervalMs(d.finishes));
+  $('strikes').textContent=d.strikes||0; $('throws').textContent=d.throws||0;
+  const c=strikeChance(d); $('chance').textContent=c==null?'–':c+' %'; }
+// Verbindet sofort mit dem eingebauten Key – Einstellungen nur bei Bedarf.
+function start(){ $('setup').classList.add('hidden'); $('app').classList.remove('hidden');
+  try{ connect(render); }
+  catch(e){ setOnline(false,'verbinde neu …'); setTimeout(start,3000); } }
+$('save').onclick=()=>{ const k=$('cfg').value.trim();
+  if(k && !/^[^.]+\.[^:]+:.+$/.test(k)){ $('err').textContent='Key-Format ungültig'; return; }
+  k?localStorage.setItem(LS_KEY,k):localStorage.removeItem(LS_KEY); localStorage.setItem(LS_ROOM,$('room').value.trim()||'bahn1'); location.reload(); };
+$('cfgBtn').onclick=showSetup;
+$('setup').insertAdjacentHTML('beforeend','<button onclick="start()" style="background:transparent;color:var(--muted);border:1px solid #39405a;padding:10px">Abbrechen</button>');
+$('reset').onclick=()=>{ if(confirm('Wirklich alle Zahlen dieser Bahn auf 0 setzen?')) publish({}); };
+const upd=fn=>{ const n=JSON.parse(JSON.stringify(state||{})); fn(n); publish(n); render(n); };
+const pos=v=>Math.max(0,v||0);
+const acts={
+  inPlus:()=>upd(d=>d.inside=pos(d.inside)+1),
+  inMinus:()=>upd(d=>d.inside=pos(pos(d.inside)-1)),
+  finish:()=>upd(d=>{ d.inside=pos(pos(d.inside)-1); d.done=pos(d.done)+1; d.finishes=(d.finishes||[]).concat(Date.now()).slice(-10); }),
+  strike:()=>upd(d=>{ d.throws=pos(d.throws)+1; d.strikes=pos(d.strikes)+1; d.last='strike'; }),
+  noStrike:()=>upd(d=>{ d.throws=pos(d.throws)+1; d.last='miss'; }),
+  undo:()=>upd(d=>{ if(!d.last) return; d.throws=pos(pos(d.throws)-1); if(d.last==='strike') d.strikes=pos(pos(d.strikes)-1); delete d.last; })
+};
+document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>acts[b.dataset.act]());
+start();
+</script>
+</body></html>

@@ -1,0 +1,109 @@
+<!DOCTYPE html><html lang="de"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Bowling – Anzeige</title>
+<style>
+:root{--lane:#d9a45b;--lane2:#c48a3f;--dark:#14161f;--panel:#1f2330;--red:#e23b3b;--white:#f7f4ee;--muted:#9aa0b4;--green:#3ccf7a}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--dark);color:var(--white);min-height:100vh}
+header{background:repeating-linear-gradient(90deg,var(--lane) 0 38px,var(--lane2) 38px 40px);padding:18px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:6px solid var(--red)}
+header h1{font-size:1.6rem;color:var(--dark);font-weight:900;letter-spacing:.02em;display:flex;align-items:center;gap:10px}
+#status{font-size:.85rem;font-weight:700;background:var(--dark);padding:5px 10px;border-radius:20px}
+#status.on{color:var(--green)}#status.off{color:var(--red)}
+.pin{width:22px;height:56px}
+button{font:inherit;cursor:pointer;border:none;border-radius:14px;font-weight:800}
+.card{background:var(--panel);border-radius:18px;padding:20px}
+.lbl{color:var(--muted);text-transform:uppercase;font-size:.8rem;letter-spacing:.1em;font-weight:700}
+input,textarea{font:inherit;width:100%;padding:10px;border-radius:10px;border:1px solid #39405a;background:#11131b;color:var(--white)}
+textarea{min-height:150px;font-family:ui-monospace,monospace;font-size:.8rem}
+.hidden{display:none!important}
+</style>
+<script src="https://cdn.ably.com/lib/ably.min-2.js"></script>
+<script>
+// ---------- Gemeinsame Ably-Logik ----------
+const LS_KEY = 'bowling_ably_key', LS_ROOM = 'bowling_room';
+const DEFAULT_KEY = 'lSXK7A.BZV8Lg:cW3jQrkdS8Ewoc62kcxEQzkYfbgd4Imiw_PZ6l71GfY';
+const getKey = () => localStorage.getItem(LS_KEY) || DEFAULT_KEY;
+const getRoom = () => (localStorage.getItem(LS_ROOM) || 'bahn1').replace(/[^A-Za-z0-9_-]/g, '_');
+let channel = null, state = {};
+// Der komplette Stand wird als eine Nachricht "state" gesendet.
+// rewind=1 + Channel-Rule "Persist last message" liefert beim Öffnen den letzten Stand.
+function connect(onData){
+  const rt = new Ably.Realtime({ key: getKey(), clientId: 'bowling-' + Math.random().toString(36).slice(2,8) });
+  rt.connection.on(ch => setOnline(ch.current === 'connected', ch.current));
+  channel = rt.channels.get('bowling:' + getRoom(), { params: { rewind: '1' } });
+  channel.subscribe('state', m => { state = m.data || {}; onData(state); });
+  onData(state);
+  return getRoom();
+}
+function publish(newState){ state = newState; return channel.publish('state', newState); }
+function setOnline(on, txt){
+  const el = document.getElementById('status');
+  if (el){ el.textContent = on ? '● verbunden' : '● ' + (txt || 'offline'); el.className = on ? 'on' : 'off'; }
+}
+// Ø Wartezeit wie im Sommerfest-Projekt: Ø Abstand zwischen den letzten
+// "fertig"-Meldungen = geschätzte Zeit bis zum nächsten freien Platz.
+// Ausreißer (> 3× Median oder > 20 Min.) werden ignoriert.
+function avgIntervalMs(stamps){
+  const t = (stamps || []).slice().sort((a,b)=>a-b).slice(-10);
+  if (t.length < 2) return null;
+  const d = []; for (let i=1;i<t.length;i++) d.push(t[i]-t[i-1]);
+  const s = [...d].sort((a,b)=>a-b), m = s.length%2 ? s[(s.length-1)/2] : (s[s.length/2-1]+s[s.length/2])/2;
+  const f = d.filter(x => x <= 20*60000 && (m===0 || x <= m*3));
+  const u = f.length ? f : d;
+  return u.reduce((a,b)=>a+b,0)/u.length;
+}
+function fmt(ms){
+  if (ms == null) return '–';
+  const s = Math.round(ms/1000), m = Math.floor(s/60), r = s%60;
+  return m<=0 ? r+' Sek.' : m+' Min.'+(r? ' '+r+' Sek.':'');
+}
+function strikeChance(d){
+  const w = d.throws||0, s = d.strikes||0;
+  return w ? Math.round(s/w*100) : null;
+}
+</script>
+</head><body>
+<header><h1><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg> Bowling</h1><span id="status" class="off">● offline</span></header>
+<main style="padding:3vh 3vw;display:grid;gap:2.5vh">
+ <p id="nocfg" class="hidden card">Keine Ably-Verbindung. Bitte zuerst auf diesem Gerät die <a href="bowling-eingabe.html" style="color:var(--lane)">Eingabe-Seite</a> öffnen und unter „Einstellungen“ Key und Bahn prüfen.</p>
+ <div class="grid">
+  <div class="card tile wait"><div class="lbl">Ø Wartezeit</div><div class="val" id="wait">–</div><div class="hint">bis zum nächsten freien Platz</div></div>
+  <div class="card tile strike"><div class="lbl">Strike-Chance</div><div class="val" id="chance">–</div>
+    <div class="bar"><div id="bar"></div></div><div class="hint" id="chanceHint">noch keine Würfe</div></div>
+  <div class="card tile"><div class="lbl">Auf der Bahn</div><div class="val" id="inside">0</div></div>
+  <div class="card tile"><div class="lbl">Fertig</div><div class="val" id="done">0</div></div>
+ </div>
+ <div class="lane"><div id="ball"></div><div class="pins"><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg><svg class="pin" viewBox="0 0 40 100"><path d="M20 2c7 0 9 7 8 14-1 6-4 8-4 12 0 6 12 18 12 40 0 16-6 30-8 30H12c-2 0-8-14-8-30 0-22 12-34 12-40 0-4-3-6-4-12-1-7 1-14 8-14z" fill="#f7f4ee"/><rect x="13" y="27" width="14" height="3" fill="#e23b3b"/><rect x="12" y="32" width="16" height="3" fill="#e23b3b"/></svg></div></div>
+</main>
+<style>
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:2.5vh 2vw}
+.tile{text-align:center;padding:3vh 2vw}
+.tile .lbl{font-size:clamp(.9rem,2vw,1.4rem)}
+.val{font-size:clamp(2.5rem,8vw,7rem);font-weight:900;line-height:1.1;margin:1vh 0}
+.wait .val{color:var(--lane)} .strike .val{color:var(--red)}
+.hint{color:var(--muted);font-size:clamp(.8rem,1.6vw,1.1rem)}
+.bar{height:14px;background:#11131b;border-radius:7px;overflow:hidden;margin:1vh 0}
+#bar{height:100%;width:0;background:var(--red);transition:width .6s}
+.lane{height:70px;border-radius:12px;background:repeating-linear-gradient(90deg,var(--lane) 0 38px,var(--lane2) 38px 40px);position:relative;overflow:hidden;display:flex;align-items:center;justify-content:flex-end;padding-right:20px}
+.lane .pins{display:flex;gap:4px}.lane .pin{height:50px;width:20px}
+#ball{position:absolute;left:10px;width:40px;height:40px;border-radius:50%;background:radial-gradient(circle at 35% 35%,#555,#111)}
+#ball.roll{animation:roll 1.4s ease-in forwards}
+@keyframes roll{to{left:calc(100% - 140px)}}
+.flash{animation:fl 1.2s}@keyframes fl{0%,40%{background:var(--red)}100%{background:var(--panel)}}
+@media(max-width:600px){.grid{grid-template-columns:1fr}}
+</style>
+<script>
+const $=id=>document.getElementById(id);
+let lastStrikes=null;
+function render(d){
+  $('inside').textContent=d.inside||0; $('done').textContent=d.done||0;
+  $('wait').textContent=fmt(avgIntervalMs(d.finishes));
+  const c=strikeChance(d);
+  $('chance').textContent=c==null?'–':c+' %'; $('bar').style.width=(c||0)+'%';
+  $('chanceHint').textContent=d.throws?(d.strikes||0)+' Strikes bei '+d.throws+' Würfen':'noch keine Würfe';
+  const s=d.strikes||0;
+  if(lastStrikes!=null && s>lastStrikes){ const t=document.querySelector('.strike'); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+    const b=$('ball'); b.classList.remove('roll'); void b.offsetWidth; b.classList.add('roll'); setTimeout(()=>b.classList.remove('roll'),2500); }
+  lastStrikes=s;
+}
+try{ connect(render); }catch(e){ $('nocfg').classList.remove('hidden'); }
+</script>
+</body></html>
